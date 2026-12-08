@@ -1,0 +1,7 @@
+requests>=2.31
+# Cheverly newsletter PDFs (sources/cheverly_newsletter.py): word positions
+# are needed for the two-column older layouts, not just text.
+pdfplumber>=0.11
+# FEMA flood zones: point-in-polygon for 17,000 houses against polygons with
+# ~1M vertices (scripts/enrich_public_records.py).
+shapely>=2.0

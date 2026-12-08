@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Incidents near a house — House Hunt</title>
+<link rel="stylesheet" href="https://sweetbriarcomputing.com/assets/sweetbriar.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  [hidden]{display:none !important} /* the site stylesheet's .btn display otherwise un-hides buttons (2026-12-01) */
+  .wrap{max-width:1040px;margin:0 auto;padding:0 var(--gutter, 20px) 40px}
+  header.top{padding:22px 0 10px}
+  header.top h1{margin:0}
+  .sub{font-size:14px;color:var(--ink-muted);line-height:1.5;margin:6px 0 0;max-width:64ch}
+  .panel{background:var(--surface);border:1px solid var(--ring);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px}
+  .rel{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:11px;white-space:nowrap;border:1px solid var(--ring);color:var(--ink-muted)}
+  .rel-same-block,.rel-very-close{color:var(--ink);border-color:var(--ink-muted);font-weight:600}
+  .panel-head{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);margin:0 0 12px}
+  .head-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .row{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:5px;min-width:150px}
+  .field label{font-size:12px;color:var(--ink-muted);font-weight:600}
+  .field input{font:inherit;font-size:14px;padding:7px 9px;border-radius:6px;border:1px solid var(--ring);background:var(--page);color:var(--ink)}
+  .field input[type=range]{padding:0}
+  .field .val{font-weight:600;font-size:13px}
+  .hits{margin-top:8px;border:1px solid var(--ring);border-radius:8px;max-height:200px;overflow:auto}
+  .hits div{padding:7px 12px;border-bottom:1px solid var(--ring);cursor:pointer;font-size:13.5px}
+  .hits div:last-child{border-bottom:0}
+  .hits div:hover{background:color-mix(in srgb, var(--accent) 8%, transparent)}
+  #map{height:420px;border-radius:var(--radius);border:1px solid var(--ring)}
+  .status{font-size:12.5px;color:var(--ink-muted);margin-top:8px;min-height:1.2em}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 9px;border-bottom:1px solid var(--ring);text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--ink-muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tier{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;color:#fff;white-space:nowrap}
+  .adj{font-size:11px;color:var(--ink-muted);margin-left:4px}
+  .sev-input{width:64px;font:inherit;font-size:13px;padding:4px 6px;border-radius:6px;border:1px solid var(--ring);background:var(--page);color:var(--ink);text-align:right}
+  .linkbtn{background:none;border:0;padding:0;color:var(--ink-muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+  .scroll{overflow-x:auto}
+  .more{display:flex;justify-content:center;margin-top:12px}
+  .empty{color:var(--ink-muted);text-align:center;padding:24px 0}
+  /* Reorder feedback (2026-09-25): rows that moved glow briefly after they
+     slide into place, so the eye can follow the change. */
+  tr.moved td{animation:moved-glow 1.4s ease-out}
+  @keyframes moved-glow{0%{background:color-mix(in srgb, var(--accent,#4a7) 22%, transparent)}100%{background:transparent}}
+  @media (prefers-reduced-motion: reduce){tr.moved td{animation:none}}
+  /* Map <-> list linking (2026-09-27): a picked row, and the halo drawn
+     around its dot on the map. */
+  #list tbody tr{cursor:pointer}
+  #list tbody tr:focus-visible{outline:2px solid var(--accent,#4a7);outline-offset:-2px}
+  #list tr.picked td{background:color-mix(in srgb, var(--accent,#4a7) 20%, transparent)}
+  #list tr.picked td:first-child{box-shadow:inset 4px 0 0 var(--accent,#4a7)}
+  .incident-halo{animation:halo-pulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes halo-pulse{0%,100%{stroke-opacity:1;stroke-width:4px}50%{stroke-opacity:.35;stroke-width:9px}}
+  @media (prefers-reduced-motion: reduce){.incident-halo{animation:none}}
+</style>
+</head>
+<body>
+<header class="sb-site">
+  <div class="sb-site-inner">
+    <a class="sb-brand" href="https://sweetbriarcomputing.com/"><img class="sb-logo" src="https://sweetbriarcomputing.com/assets/logo.png" alt="">sweetbriar<span class="sb-dot">·</span>computing</a>
+    <nav class="sb-nav">
+      <a href="index.html">House Hunt</a><a href="shortlist.html">Shortlist</a><a href="wizard.html">Wizard</a>
+      <a href="explore.html">Explore</a><a href="compare.html">Compare</a><a href="incidents.html" class="active">Incidents</a>
+      <a href="valuation.html">Valuation</a><a href="how-it-works.html">How it works</a><a href="demos.html">All views</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Incidents near a house</h1>
+    <p class="sub">Every police-reported incident within your chosen distance of one house, most important first —
+      ranked by how serious, how close and how recent each one is <span data-tip="incidents"></span>.</p>
+  </header>
+
+  <section class="panel">
+    <p class="panel-head">House</p>
+    <div class="field" style="max-width:460px"><label for="q">Search by address</label>
+      <input id="q" type="text" placeholder="e.g. a house number and street" autocomplete="off"></div>
+    <div class="hits" id="hits" hidden></div>
+    <p class="status" id="house">No house chosen yet.</p>
+  </section>
+
+  <section class="panel">
+    <p class="panel-head">What to show and how to rank it</p>
+    <div class="row">
+      <div class="field"><label>Radius <span data-tip="radius"></span></label>
+        <input type="range" id="radius" min="100" max="1000" step="50" value="500"><span class="val" id="radiusV">500 m</span></div>
+      <div class="field"><label>Look back <span data-tip="lookback"></span></label>
+        <input type="range" id="years" min="1" max="10" step="1" value="3"><span class="val" id="yearsV">3 years</span></div>
+      <div class="field"><label>Weight: seriousness <span data-tip="seriousness"></span></label>
+        <input type="range" id="wS" min="0" max="10" value="5"><span class="val" id="wSV">5</span></div>
+      <div class="field"><label>Weight: nearness</label>
+        <input type="range" id="wN" min="0" max="10" value="3"><span class="val" id="wNV">3</span></div>
+      <div class="field"><label>Weight: recency <span data-tip="recency"></span></label>
+        <input type="range" id="wR" min="0" max="10" value="3"><span class="val" id="wRV">3</span></div>
+    </div>
+  </section>
+
+  <section class="panel"><div id="map"></div><p class="status" id="status"></p></section>
+
+  <section class="panel">
+    <p class="panel-head">Ranked incidents <span data-tip="incidentPriority"></span> <span id="count" style="text-transform:none;font-weight:400;letter-spacing:0"></span></p>
+    <p class="status" id="judgeAudit" hidden style="margin:0 0 8px"></p>
+    <p class="status" id="reorderNote" aria-live="polite" style="margin:0 0 8px"></p>
+    <div class="scroll" id="list"><p class="empty">Choose a house above.</p></div>
+    <div class="more"><button class="btn btn-ghost" id="more" hidden>Show 50 more</button></div>
+  </section>
+
+  <section class="panel">
+    <p class="panel-head">Town news nearby <span data-tip="townNews"></span> <span id="newsCount" style="text-transform:none;font-weight:400;letter-spacing:0"></span></p>
+    <div class="scroll" id="news"><p class="empty">Choose a house above.</p></div>
+  </section>
+
+  <section class="panel">
+    <div class="head-row">
+      <p class="panel-head">How serious is each incident type? <span data-tip="seriousness"></span></p>
+      <button class="btn btn-ghost btn-sm" id="resetAll" hidden>Reset all to defaults</button>
+    </div>
+    <p class="status" style="margin:0 0 10px">Change any number (0–100) to rank that type higher or lower.
+      The list above re-orders when you pause or leave the box; this table re-sorts once you click elsewhere.
+      Your ratings are saved in this browser.</p>
+    <div class="scroll" id="tiers"><p class="empty">Appears once a house is chosen.</p></div>
+  </section>
+</div>
+
+<script src="pb-static.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="bargain-engine.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const BE = window.BargainEngine;
+BE.installTips();
+document.querySelectorAll("[data-tip]").forEach((el) => { el.outerHTML = BE.tip(el.dataset.tip); });
+
+const PAGE = 50;
+const HALF_LIFE_DAYS = 365;
+const SETTLE_MS = 700;          // pause after typing before the list re-orders
+const SLIDE_MS = 350;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const state = { house: null, index: null, news: null, ranked: [], shown: PAGE, picked: [] };
+
+const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5 }).setView([38.92, -76.91], 14);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19, attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, and the GIS user community",
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+const haloLayer = L.layerGroup().addTo(map);     // drawn above the incident dots
+const markers = new Map();                       // incident key -> its dot
+
+// Colour follows the EFFECTIVE seriousness, in the same four bands as the
+// default tiers: a type the user rates 90 turns red even if the site filed
+// it under theft, so the map never shows a "serious to me" type as minor.
+function colorFor(sev) {
+  return sev >= 0.75 ? "#b3261e" : sev >= 0.5 ? "#d9731a" : sev >= 0.3 ? "#c9a227" : "#8a8a8a";
+}
+function humanType(t) {
+  const s = String(t || "Incident").trim();
+  const parts = s.split(",").map((p) => p.trim());
+  const txt = parts.length === 2 ? `${parts[1]} ${parts[0]}` : s;
+  return txt.charAt(0) + txt.slice(1).toLowerCase();
+}
+function dateStr(t) { return isNaN(t) ? "date unknown" : new Date(t).toISOString().slice(0, 10); }
+
+// ---- choosing a house ----
+async function searchHouses(q) {
+  const filter = `full_address~"${q.replace(/"/g, "")}"`;
+  const url = `${BE.POCKETBASE_URL}/api/collections/realestate_addresses/records?perPage=15&sort=full_address` +
+    `&filter=${encodeURIComponent(filter)}&fields=parcel_id,full_address,city,zip,lat,lon,town,incident_coverage`;
+  const r = await fetch(url);
+  return r.ok ? (await r.json()).items || [] : [];
+}
+async function houseByParcel(parcel) {
+  const url = `${BE.POCKETBASE_URL}/api/collections/realestate_addresses/records?perPage=1` +
+    `&filter=${encodeURIComponent(`parcel_id="${parcel.replace(/"/g, "")}"`)}&fields=parcel_id,full_address,city,zip,lat,lon,town,incident_coverage`;
+  const r = await fetch(url);
+  return r.ok ? ((await r.json()).items || [])[0] : null;
+}
+
+let qTimer = null;
+$("#q").addEventListener("input", () => {
+  clearTimeout(qTimer);
+  const q = $("#q").value.trim();
+  if (q.length < 3) { $("#hits").hidden = true; return; }
+  qTimer = setTimeout(async () => {
+    const items = await searchHouses(q);
+    $("#hits").hidden = false;
+    $("#hits").innerHTML = items.length
+      ? items.map((h, i) => `<div data-i="${i}">${BE.escapeHtml(h.full_address)} <span style="color:var(--ink-muted)">${BE.escapeHtml(h.city || "")} ${BE.escapeHtml(h.zip || "")}</span></div>`).join("")
+      : `<div style="cursor:default;color:var(--ink-muted)">No match</div>`;
+    $("#hits").onclick = (e) => {
+      const row = e.target.closest("[data-i]");
+      if (row) { $("#hits").hidden = true; chooseHouse(items[Number(row.dataset.i)]); }
+    };
+  }, 250);
+});
+
+async function chooseHouse(h) {
+  if (!h) return;
+  if (!BE.hasCoords(h)) { $("#house").textContent = `${h.full_address}: no location on file, so nearby incidents can't be found.`; return; }
+  state.house = h;
+  history.replaceState(null, "", `?parcel=${encodeURIComponent(h.parcel_id)}`);
+  $("#house").textContent = `Loading incidents near ${h.full_address}…`;
+  let fcMap;
+  [state.index, state.news, fcMap] = await Promise.all([BE.fetchIncidentsFor([h]), BE.fetchNewsFor([h]),
+                                                       h.parcel_id ? BE.fetchForeclosures(h.parcel_id) : null]);   // within 1 km, once per house
+  // Private view only (null on the public site): filings on THIS house, by date.
+  const fc = fcMap ? (fcMap.get(h.parcel_id) || []) : null;
+  const fcLine = fc && fc.length
+    ? `<br><b>Foreclosure filings on this house:</b> ${BE.escapeHtml(BE.foreclosureSummary(fc))}${BE.tip("foreclosure")}`
+    : "";
+  $("#house").innerHTML = `<b>${BE.escapeHtml(h.full_address)}</b>, ${BE.escapeHtml(h.city || "")} ${BE.escapeHtml(h.zip || "")} — ` +
+    `incident data through ${state.index.newest ? dateStr(state.index.newest) : "n/a"}.` + fcLine +
+    (BE.incidentsKnown(h) ? "" :
+      `<br><span style="color:#b3261e;font-weight:600">Incomplete here:</span> this house is in ` +
+      `${BE.escapeHtml(h.town || "a town")}, which has its own police department. Incidents inside the town ` +
+      `are not in the county's data, so only county-handled incidents around it appear below — ` +
+      `a short list here does not mean a quiet area.${BE.tip("noCoverage")}` + await townContext(h.town));
+  $("#reorderNote").textContent = "";
+  rank({ fit: true });
+}
+
+// Town-wide figures a town's own police publish (dashboard/town_crime.json),
+// shown only as context: no locations, so never part of any score.
+let townCrime = null;
+async function townContext(town) {
+  try {
+    if (!townCrime) townCrime = await (await fetch("town_crime.json")).json();
+  } catch (e) { return ""; }
+  const t = townCrime && townCrime[town];
+  if (!t) return "";
+  const years = Object.entries(t.annual || {}).filter(([, v]) => v).sort();
+  if (!years.length) return "";
+  const [yr, v] = years[years.length - 1];
+  const parts = Object.entries(v).filter(([k, n]) => k !== "Total" && n > 0)
+    .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ");
+  return `<br>For context, ${BE.escapeHtml(t.source)} reported <b>${v.Total}</b> incidents town-wide in ${yr}, ` +
+    `the last full year it has published (${BE.escapeHtml(parts)}). Town-wide only, with no locations. ` +
+    `${BE.escapeHtml(t.note || "")} <a href="${BE.escapeHtml(t.source_url)}" target="_blank" rel="noopener">Source</a>`;
+}
+
+// ---- ranking ----
+// keepShown: a re-rank caused by a seriousness edit keeps the same number
+// of rows on screen, so nothing above the viewport changes height.
+function rank({ fit = false, keepShown = false } = {}) {
+  if (!state.house || !state.index) return;
+  const R = Number($("#radius").value), years = Number($("#years").value);
+  const w = { s: Number($("#wS").value), n: Number($("#wN").value), r: Number($("#wR").value) };
+  const wSum = (w.s + w.n + w.r) || 1;
+  const now = Date.now();
+  // { all: true }: this page LISTS incidents, so it shows the town-log-only
+  // types too; they are labelled, and no count or score elsewhere uses them.
+  const found = state.index.near(state.house.lat, state.house.lon, R, BE.sinceFromYears(years), { all: true });
+  const seen = {};
+  state.ranked = found.map((inc) => {
+    const sev = BE.incidentSeverity(inc.type);
+    const near = Math.max(0, 1 - inc.distance / R);
+    const ageDays = isNaN(inc.t) ? Infinity : (now - inc.t) / 86400000;
+    const rec = Math.pow(0.5, ageDays / HALF_LIFE_DAYS);
+    const score = 100 * (w.s * sev.score + w.n * near + w.r * rec) / wSum;
+    // Stable identity across re-ranks, for the slide animation.
+    const base = `${inc.lat},${inc.lon},${inc.t},${inc.type},${inc.block}`;
+    seen[base] = (seen[base] || 0) + 1;
+    return { ...inc, sev, near, rec, score, key: `${base}#${seen[base]}` };
+  }).sort((a, b) => b.score - a.score);
+  if (!keepShown) state.shown = PAGE;
+  drawMap(fit, R);
+  drawList();
+  state.picked = state.picked.filter((k) => state.ranked.some((i) => i.key === k));
+  markPickedRows();
+  drawHalo(false);
+  drawTiers();
+  drawNews(R, years);
+}
+
+// ---- town news (ADR 0012) ----
+const NEWS_CATEGORIES = {
+  development: "Development", zoning_planning: "Zoning / planning", roadwork: "Road work",
+  traffic_safety: "Traffic safety", parks_environment: "Parks / environment", utilities: "Utilities",
+  public_safety: "Public safety", code_enforcement: "Code enforcement", town_facilities: "Town facilities",
+  other: "Other",
+};
+function humanCategory(c) { return NEWS_CATEGORIES[c] || "Other"; }
+function drawNews(R, years) {
+  const h = state.house;
+  if (state.news === null) {
+    $("#newsCount").textContent = "";
+    $("#news").innerHTML = '<p class="empty">Town news has not been loaded into this system yet.</p>';
+    return;
+  }
+  const since = BE.sinceFromYears(years);
+  const items = state.news.map((n) => ({ ...n, distance: BE.metersBetween(h.lat, h.lon, n.lat, n.lon),
+                                        t: Date.parse(String(n.event_date || n.issue_month || "").slice(0, 10)) }))
+    .filter((n) => n.distance <= R && (since == null || !(n.t < since)))
+    .sort((a, b) => (b.t || 0) - (a.t || 0) || a.distance - b.distance);
+  $("#newsCount").textContent = items.length ? `— ${items.length} within ${R} m` : "";
+  $("#news").innerHTML = items.length ? `<table><thead><tr><th>When</th><th>What</th><th>Where</th>
+      <th class="num">Distance</th><th>Source</th></tr></thead><tbody>` +
+    items.map((n) => `<tr>
+      <td class="num">${n.event_date ? dateStr(Date.parse(n.event_date.slice(0, 10))) : `news ${BE.escapeHtml(n.issue || "")}`}</td>
+      <td>${BE.escapeHtml(n.summary)}<br><span class="tier" style="background:#6b7a8f">${BE.escapeHtml(humanCategory(n.category))}</span>
+        <span class="adj">${BE.escapeHtml(n.status && n.status !== "unclear" ? n.status : "")}</span></td>
+      <td>${BE.escapeHtml(((n.block || "") + " " + (n.street || "")).trim() || n.place || "–")}<br><span class="adj">${BE.escapeHtml(n.precision || "")}</span></td>
+      <td class="num">${Math.round(n.distance)} m</td>
+      <td><a href="${BE.escapeHtml(n.source_url)}" target="_blank" rel="noopener">Newsletter, ${BE.escapeHtml(n.issue || "")}</a></td></tr>`).join("") +
+    "</tbody></table>"
+    : '<p class="empty">No town news tied to a place within this distance and look-back.</p>';
+}
+
+let lastMarker = null;
+function drawMap(fit, R) {
+  const h = state.house, list = state.ranked;
+  layer.clearLayers();
+  markers.clear();
+  L.circle([h.lat, h.lon], { radius: R, color: "#2e8b57", weight: 1.5, fillOpacity: 0.04, interactive: false }).addTo(layer);
+  L.marker([h.lat, h.lon]).bindPopup(`<b>${BE.escapeHtml(h.full_address)}</b>`).addTo(layer);
+  for (const inc of [...list].reverse()) {       // most important drawn last, on top
+    lastMarker = L.circleMarker([inc.lat, inc.lon], { radius: 4 + inc.sev.score * 5, color: "#fff", weight: 1,
+      bubblingMouseEvents: false,                // a dot click must not also clear the pick via the map
+      fillColor: colorFor(inc.sev.score), fillOpacity: 0.85 })
+      .bindPopup(`<b>${BE.escapeHtml(humanType(inc.type))}</b>${inc.comparable ? "" : " <i>(not in scores — not recorded by every source)</i>"}<br>${dateStr(inc.t)} · ${Math.round(inc.distance)} m away · ${BE.escapeHtml(relOf(inc).label)}<br>` +
+        `${BE.escapeHtml(inc.block)} ${BE.escapeHtml(inc.street)}<br>Priority ${Math.round(inc.score)}`)
+      .on("click", () => pickFromMap(inc))
+      .addTo(layer);
+    markers.set(inc.key, lastMarker);
+  }
+  if (fit) map.fitBounds(L.latLng(h.lat, h.lon).toBounds(R * 2 * 1.2), { maxZoom: 18 });
+  const tiers = {};
+  list.forEach((i) => { tiers[i.sev.tier] = (tiers[i.sev.tier] || 0) + 1; });
+  $("#status").textContent = list.length
+    ? `${list.length.toLocaleString()} incident(s) within ${R} m in the last ${$("#years").value} year(s): ` +
+      Object.entries(tiers).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(", ") + "."
+    : `No incidents within ${R} m in the last ${$("#years").value} year(s).`;
+}
+
+// Relevance label = the crime judge's distance rules (BE.relevance, same
+// bands as src/news_agent/rules.py), so the page shows what the audit checks.
+function relOf(i) {
+  return i._rel || (i._rel = BE.relevance(i.distance, state.house && state.house.full_address, i));
+}
+function relTag(i) {
+  const r = relOf(i);
+  return `<br><span class="rel rel-${r.label.replace(/\s+/g, "-")}" title="${BE.escapeHtml(r.rule)} — rule confidence ${r.confidence.toFixed(2)}">${BE.escapeHtml(r.label)}</span>`;
+}
+
+// "How these are judged" (2026-12-02): the latest crime-judge audit,
+// dashboard/judge_audit_summary.json (counts only, written by
+// scripts/audit_crime_judge.py). Hidden if the file is missing.
+fetch("judge_audit_summary.json").then((r) => r.ok ? r.json() : null).then((a) => {
+  if (!a || !a.sampled) return;
+  const n = a.sampled - (a.failed || 0);
+  if (n <= 0) return;                     // every re-check failed: nothing to report
+  const day = new Date(a.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  $("#judgeAudit").innerHTML = `<b>How these are judged:</b> the distance labels come from fixed rules, not an AI. ` +
+    `On ${day} a local AI model re-checked ${a.sampled.toLocaleString()} of ${a.items_judged.toLocaleString()} rule verdicts ` +
+    `from ${a.houses} random houses: same decision on <b>${a.write_agreed} of ${n}</b>, ` +
+    `close confidence on ${a.agreed} (${Math.round(100 * a.agreed / n)}%)${BE.tip("judgeAudit")}.`;
+  $("#judgeAudit").hidden = false;
+  BE.installTips && BE.installTips($("#judgeAudit"));
+}).catch(() => {});
+
+function drawList() {
+  const list = state.ranked;
+  $("#count").textContent = list.length ? `— showing ${Math.min(state.shown, list.length)} of ${list.length.toLocaleString()}` : "";
+  $("#list").innerHTML = list.length ? `<table><thead><tr><th>#</th><th>Incident</th><th>Date</th><th>Where</th>
+      <th class="num">Distance ${BE.tip("relevance")}</th><th class="num">Serious</th><th class="num">Near</th><th class="num">Recent</th><th class="num">Priority</th></tr></thead><tbody>` +
+    list.slice(0, state.shown).map((i, k) => `<tr data-key="${BE.escapeHtml(i.key)}" tabindex="0">
+      <td class="num">${k + 1}</td>
+      <td>${BE.escapeHtml(humanType(i.type))}<br><span class="tier" style="background:${colorFor(i.sev.score)}">${BE.escapeHtml(i.sev.tier)}</span>${i.sev.adjusted ? '<span class="adj">(adjusted)</span>' : ""}${i.comparable ? "" : `<br><span class="adj">not in scores — not recorded by every source${BE.tip("townOnly")}</span>`}</td>
+      <td class="num">${dateStr(i.t)}</td>
+      <td>${BE.escapeHtml((i.block + " " + i.street).trim() || "–")}</td>
+      <td class="num">${Math.round(i.distance)} m${relTag(i)}</td>
+      <td class="num">${Math.round(i.sev.score * 100)}</td>
+      <td class="num">${Math.round(i.near * 100)}</td>
+      <td class="num">${Math.round(i.rec * 100)}</td>
+      <td class="num"><b>${Math.round(i.score)}</b></td></tr>`).join("") + "</tbody></table>"
+    : '<p class="empty">Nothing in range. Try a larger radius or a longer look-back.</p>';
+  $("#more").hidden = state.shown >= list.length;
+  markPickedRows();
+}
+
+// ---- map <-> list linking (2026-09-27) ----
+// Several incidents often share one exact point (the county and the town
+// both place incidents at block level), so picking from the map picks
+// every incident at that spot; picking a row picks that one incident.
+function pickFromMap(inc) {
+  const at = state.ranked.filter((i) => i.lat === inc.lat && i.lon === inc.lon);
+  setPicked(at.map((i) => i.key), { scrollList: true });
+}
+function pickFromList(key) {
+  if (state.picked.length === 1 && state.picked[0] === key) { setPicked([]); return; }   // click again = off
+  setPicked([key], { panMap: true });
+}
+function setPicked(keys, { scrollList = false, panMap = false } = {}) {
+  state.picked = keys.filter((k) => state.ranked.some((i) => i.key === k));
+  const last = Math.max(-1, ...state.picked.map((k) => state.ranked.findIndex((i) => i.key === k)));
+  if (last >= state.shown) { state.shown = last + 1; drawList(); }   // a picked row past the page: show it
+  else markPickedRows();
+  drawHalo(panMap);
+  if (scrollList && state.picked.length) {
+    const row = $("#list").querySelector(`tr[data-key="${CSS.escape(state.picked[0])}"]`);
+    if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+function markPickedRows() {
+  const picked = new Set(state.picked);
+  $("#list").querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("picked", picked.has(tr.dataset.key)));
+}
+function drawHalo(pan) {
+  haloLayer.clearLayers();
+  const inc = state.ranked.find((i) => i.key === state.picked[0]);
+  if (!inc) return;
+  L.circleMarker([inc.lat, inc.lon], { radius: 15 + inc.sev.score * 5, color: "#ffb000", weight: 4,
+    fill: false, interactive: false, className: "incident-halo" }).addTo(haloLayer);
+  if (!pan) return;
+  if (!map.getBounds().pad(-0.1).contains([inc.lat, inc.lon])) map.panTo([inc.lat, inc.lon]);
+  const box = $("#map").getBoundingClientRect();
+  if (box.bottom < 0 || box.top > window.innerHeight) $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
+  markers.get(inc.key)?.openPopup();
+}
+$("#list").addEventListener("click", (e) => {
+  if (e.target.closest("a, button, [data-tip], .tip")) return;          // let links and tips work
+  const tr = e.target.closest("tbody tr[data-key]");
+  if (tr) pickFromList(tr.dataset.key);
+});
+$("#list").addEventListener("keydown", (e) => {
+  const tr = e.target.closest("tbody tr[data-key]");
+  if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickFromList(tr.dataset.key); }
+});
+map.on("click", () => setPicked([]));                                   // empty map = clear
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.picked.length) setPicked([]); });
+
+// ---- the seriousness table ----
+// While the user is typing in it, the table keeps its order (re-sorting
+// would pull the row out from under their cursor); only its colours and
+// markers update. It re-sorts once focus leaves the table.
+function typeRows() {
+  const types = {};
+  state.ranked.forEach((i) => {
+    const k = i.type || "";
+    types[k] = types[k] || { n: 0, sev: i.sev, comparable: false };
+    types[k].n += 1;
+    types[k].comparable = types[k].comparable || i.comparable;   // vandalism: counted before Jul 2023 only
+  });
+  return types;
+}
+
+function drawTiers(force) {
+  const editing = $("#tiers").contains(document.activeElement);
+  const types = typeRows();
+  $("#resetAll").hidden = !Object.keys(BE.getSeverityOverrides()).length;
+  if (editing && !force) {
+    for (const [t, v] of Object.entries(types)) {
+      const row = $("#tiers").querySelector(`tr[data-type="${CSS.escape(t)}"]`);
+      if (!row) continue;
+      row.querySelector(".tier").style.background = colorFor(v.sev.score);
+      row.querySelector(".adj").textContent = v.sev.adjusted ? `(adjusted; default ${Math.round(v.sev.defaultScore * 100)})` : "";
+      row.querySelector(".cnt").textContent = v.n;
+    }
+    return;
+  }
+  const rows = Object.entries(types).sort((a, b) => b[1].sev.score - a[1].sev.score || b[1].n - a[1].n);
+  $("#tiers").innerHTML = rows.length ? `<table><thead><tr><th>Incident type</th><th>Group</th>
+      <th class="num">Seriousness (0–100)</th><th class="num">Count here</th><th></th></tr></thead><tbody>` +
+    rows.map(([t, v]) => `<tr data-type="${BE.escapeHtml(t)}">
+      <td>${BE.escapeHtml(t || "(blank)")}${v.comparable ? "" : ' <span class="adj">not in scores</span>'}</td>
+      <td><span class="tier" style="background:${colorFor(v.sev.score)}">${BE.escapeHtml(v.sev.tier)}</span>
+        <span class="adj">${v.sev.adjusted ? `(adjusted; default ${Math.round(v.sev.defaultScore * 100)})` : ""}</span></td>
+      <td class="num"><input class="sev-input" type="number" min="0" max="100" step="5"
+        value="${Math.round(v.sev.score * 100)}" aria-label="Seriousness of ${BE.escapeHtml(t)}"></td>
+      <td class="num cnt">${v.n}</td>
+      <td>${v.sev.adjusted ? '<button class="linkbtn reset1">reset</button>' : ""}</td></tr>`).join("") + "</tbody></table>"
+    : '<p class="empty">No incidents in range.</p>';
+}
+
+// Re-rank after a seriousness change, sliding rows to their new places
+// (First-Last-Invert-Play) so the change can be followed by eye.
+function applySeverity() {
+  const before = new Map();
+  const oldOrder = state.ranked.map((i) => i.key);
+  document.querySelectorAll("#list tbody tr").forEach((tr) => before.set(tr.dataset.key, tr.getBoundingClientRect().top));
+  rank({ keepShown: true });
+  const newOrder = state.ranked.map((i) => i.key);
+  const oldPos = new Map(oldOrder.map((k, i) => [k, i]));
+  const moved = newOrder.filter((k, i) => oldPos.get(k) !== i).length;
+  $("#reorderNote").textContent = moved
+    ? `Reordered: ${moved.toLocaleString()} incident${moved === 1 ? "" : "s"} changed position.`
+    : "No change in order.";
+  const rows = [...document.querySelectorAll("#list tbody tr")];
+  const shifted = [];
+  for (const tr of rows) {
+    const top = before.get(tr.dataset.key);
+    const dy = top == null ? 0 : top - tr.getBoundingClientRect().top;
+    if (top == null || Math.abs(dy) > 1) {
+      tr.classList.add("moved");
+      if (!reducedMotion && top != null) {
+        tr.style.transition = "none";
+        tr.style.transform = `translateY(${dy}px)`;
+        shifted.push(tr);
+      }
+    }
+  }
+  if (shifted.length) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const tr of shifted) {
+        tr.style.transition = `transform ${SLIDE_MS}ms ease`;
+        tr.style.transform = "";
+      }
+    }));
+  }
+  setTimeout(() => rows.forEach((tr) => tr.classList.remove("moved")), 1500);
+}
+
+let settleTimer = null;
+$("#tiers").addEventListener("input", (e) => {
+  if (!e.target.classList.contains("sev-input")) return;
+  const row = e.target.closest("tr");
+  const type = row.dataset.type;
+  if (e.target.value === "") return;                      // mid-edit; wait for a number
+  const val = Math.max(0, Math.min(100, Number(e.target.value)));
+  const def = Math.round(BE.incidentSeverity(type).defaultScore * 100);
+  BE.setSeverityOverride(type, val === def ? null : val);
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(applySeverity, SETTLE_MS);
+});
+$("#tiers").addEventListener("change", (e) => {           // leaving the box
+  if (!e.target.classList.contains("sev-input")) return;
+  // Chrome also fires "change" on every spinner-arrow click. While the box
+  // still has focus, leave it to the settle timer the input event set, so
+  // repeated clicks re-order once, after the pause, not once per click.
+  if (document.activeElement === e.target) return;
+  clearTimeout(settleTimer);
+  applySeverity();
+});
+$("#tiers").addEventListener("keydown", (e) => {         // Enter = "I'm done", no wait
+  if (e.key !== "Enter" || !e.target.classList.contains("sev-input")) return;
+  clearTimeout(settleTimer);
+  applySeverity();
+});
+$("#tiers").addEventListener("focusout", (e) => {
+  if (!$("#tiers").contains(e.relatedTarget)) setTimeout(() => drawTiers(true), 0);
+});
+$("#tiers").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("reset1")) return;
+  BE.setSeverityOverride(e.target.closest("tr").dataset.type, null);
+  applySeverity();
+  drawTiers(true);
+});
+$("#resetAll").addEventListener("click", () => {
+  BE.clearSeverityOverrides();
+  applySeverity();
+  drawTiers(true);
+});
+
+// ---- other controls ----
+[["radius", (v) => `${v} m`], ["years", (v) => `${v} year${v === "1" ? "" : "s"}`], ["wS", String], ["wN", String], ["wR", String]]
+  .forEach(([id, fmt]) => {
+    $("#" + id).addEventListener("input", () => {
+      $("#" + id + "V").textContent = fmt($("#" + id).value);
+      $("#reorderNote").textContent = "";
+      rank({ fit: id === "radius" });
+    });
+  });
+$("#more").addEventListener("click", () => { state.shown += PAGE; drawList(); });
+
+const parcel = new URLSearchParams(location.search).get("parcel");
+if (parcel) houseByParcel(parcel).then((h) => h ? chooseHouse(h) : ($("#house").textContent = "That house wasn't found."));
+</script>
+</body>
+</html>

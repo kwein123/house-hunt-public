@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explore — House Hunt</title>
+<link rel="stylesheet" href="https://sweetbriarcomputing.com/assets/sweetbriar.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  [hidden]{display:none !important} /* the site stylesheet's .btn display otherwise un-hides buttons (2026-12-01) */
+  html,body{height:100%;margin:0}
+  .layout{display:flex;height:calc(100vh - 64px)}
+  .side{width:320px;min-width:280px;border-right:1px solid var(--ring);padding:18px 16px;overflow-y:auto;background:var(--surface)}
+  .side h1{font-size:17px;margin:0 0 4px}
+  .sub{font-size:12.5px;color:var(--ink-muted);line-height:1.5;margin:0 0 14px}
+  .panel-head{font-family:var(--font-sans);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);margin:16px 0 10px}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .field label{font-size:12px;color:var(--ink-muted);font-weight:600}
+  .field input,.field select{font:inherit;font-size:13.5px;padding:7px 9px;border-radius:6px;border:1px solid var(--ring);background:var(--page);color:var(--ink);width:100%}
+  .field input[type=range]{padding:0}
+  #scope .field{min-width:0 !important}
+  .row2{display:flex;gap:6px}
+  .toggle{font-size:12px;display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .status{font-size:12px;color:var(--ink-muted);margin-top:8px}
+  details summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);margin:16px 0 8px}
+  #map{flex:1;min-width:0}
+  .top-list{font-size:12.5px;margin-top:8px}
+  .top-list div{display:flex;gap:6px;padding:4px 0;border-bottom:1px solid var(--ring);cursor:pointer}
+  .top-list b{min-width:22px;color:var(--ink-muted)}
+  .pin{background:#2e8b57;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font:600 12px var(--font-sans);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .leaflet-popup-content{font-family:var(--font-sans);font-size:13px;line-height:1.5;max-width:270px}
+  .leaflet-popup-content ul{margin:6px 0 0;padding-left:16px;font-size:12px}
+  @media (max-width:760px){.layout{flex-direction:column;height:auto}.side{width:auto}#map{height:70vh}}
+</style>
+</head>
+<body>
+<header class="sb-site">
+  <div class="sb-site-inner">
+    <a class="sb-brand" href="https://sweetbriarcomputing.com/"><img class="sb-logo" src="https://sweetbriarcomputing.com/assets/logo.png" alt="">sweetbriar<span class="sb-dot">·</span>computing</a>
+    <nav class="sb-nav">
+      <a href="index.html">House Hunt</a><a href="shortlist.html">Shortlist</a><a href="wizard.html">Wizard</a>
+      <a href="explore.html" class="active">Explore</a><a href="compare.html">Compare</a><a href="incidents.html">Incidents</a>
+      <a href="valuation.html">Valuation</a><a href="how-it-works.html">How it works</a><a href="demos.html">All views</a>
+    </nav>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="side">
+    <h1>Explore</h1>
+    <p class="sub">Map first. Numbered pins are your best matches <span data-tip="match"></span>; greener means a better deal <span data-tip="bargain"></span>.</p>
+
+    <div id="scope"></div>
+    <button type="button" class="btn" id="loadBtn" style="width:100%">Load &amp; map</button>
+    <p class="status" id="status">not loaded</p>
+
+    <p class="panel-head">Requirements <span data-tip="filtersGate"></span></p>
+    <div class="field"><label for="fBeds">Min bedrooms</label><input type="number" id="fBeds" min="0" step="1"></div>
+    <div class="field"><label>Price range <span data-tip="emv"></span></label>
+      <div class="row2"><input type="number" id="fPriceMin" placeholder="min $"><input type="number" id="fPriceMax" placeholder="max $"></div></div>
+    <div class="field"><label for="fMaxCount">Max incidents within <input type="number" id="fRadius" value="500" min="50" step="50" style="width:70px;display:inline;padding:3px 5px"> m <span data-tip="maxCount"></span></label>
+      <input type="number" id="fMaxCount" min="0" step="1" placeholder="no limit"></div>
+    <label class="toggle"><input type="checkbox" id="fUnk"> Include unknown bedrooms/price <span data-tip="unknown"></span></label>
+    <label class="toggle"><input type="checkbox" id="fUseEst"> Use estimated bedrooms <span data-tip="bedsEstimate"></span></label>
+
+    <details><summary>Your priorities <span data-tip="priorities"></span></summary><div id="priorities"></div></details>
+
+    <p class="panel-head">Show <span data-tip="topN"></span></p>
+    <div class="field"><label for="fTopN">Best matches to pin</label><input type="number" id="fTopN" min="5" max="100" step="5" value="20"></div>
+    <label class="toggle"><input type="checkbox" id="fAll"> Also show every other qualifying house as a dot</label>
+    <div class="top-list" id="topList"></div>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script src="pb-static.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="bargain-engine.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const BE = window.BargainEngine;
+BE.installTips();
+document.querySelectorAll("[data-tip]").forEach((el) => { el.outerHTML = BE.tip(el.dataset.tip); });
+
+const state = { addresses: [], incidents: null, compIndex: null, ratioInfo: null, loaded: false, markers: [] };
+const loadDirty = BE.makeDirtyTracker();
+const scope = BE.mountScopePicker($("#scope"), { onChange: updateLoadButton });
+BE.mountPrioritiesPanel($("#priorities"), () => redraw());
+
+// zoomSnap 0.25 (2026-09-25): with Leaflet's default whole-step zoom, a
+// fit that falls between two levels rounds OUT, showing up to twice the
+// area needed -- The owner: "it starts zoomed out too far".
+const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5 }).setView([38.92, -76.91], 13);
+// Esri, not raw OSM tiles -- see dashboard/index.html and CONTEXT.md (2026-09-19).
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 19, attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, and the GIS user community",
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+function updateLoadButton() {
+  const dirty = loadDirty.isDirty(scope.get());
+  $("#loadBtn").disabled = !dirty;
+  $("#loadBtn").className = dirty ? "btn" : "btn btn-ghost";
+}
+function num(id) { const v = $(id).value; return v === "" ? null : Number(v); }
+
+async function load() {
+  const snap = scope.get();
+  $("#loadBtn").disabled = true;
+  try {
+    $("#status").textContent = "loading houses…";
+    state.addresses = await BE.fetchAddressesScoped(snap, (n, t) => { $("#status").textContent = `loading houses… ${n.toLocaleString()} of ${t.toLocaleString()}`; });
+    $("#status").textContent = "loading nearby incidents…";
+    state.incidents = await BE.fetchIncidentsFor(state.addresses, (n, t) => { $("#status").textContent = `loading incidents… ${n.toLocaleString()} of ${t.toLocaleString()}`; });
+    state.compIndex = BE.buildCompIndex(state.addresses);
+    state.ratioInfo = BE.computeAssessmentRatio(state.addresses, BE.getValuationSettings());
+    state.loaded = true;
+    loadDirty.markClean(snap);
+    redraw(true);
+  } catch (err) {
+    $("#status").textContent = `error: ${err.message}`;
+  } finally {
+    updateLoadButton();
+  }
+}
+
+let timer = null;
+function redraw(fit) {
+  if (!state.loaded) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    const unk = $("#fUnk").checked;
+    const f = {
+      minBeds: num("#fBeds"), priceMin: num("#fPriceMin"), priceMax: num("#fPriceMax"),
+      includeUnknownBeds: unk, includeUnknownBaths: unk, includeUnknownPrice: unk,
+      useBedEstimates: $("#fUseEst").checked,
+    };
+    const tol = { maxCount: num("#fMaxCount"), radiusMeters: num("#fRadius") || 500, sinceYears: 3 };
+    const settings = BE.getValuationSettings();
+    const ctx = { compIndex: state.compIndex, ratioInfo: state.ratioInfo, settings };
+    const since = BE.sinceFromYears(3);
+    const candidates = [];
+    for (const rec of state.addresses) {
+      if (!BE.hasCoords(rec)) continue;            // a map can only show located houses
+      if (!BE.passesFilters(rec, f, ctx)) continue;
+      if (!BE.toleranceCheck(rec, state.incidents, tol).passes) continue;
+      const known = BE.incidentsKnown(rec);
+      candidates.push({
+        rec, bargain: BE.bargainScore(rec, state.compIndex, state.ratioInfo, settings),
+        inc250: known ? state.incidents.near(rec.lat, rec.lon, 250, since).length : null,
+        inc500: known ? state.incidents.near(rec.lat, rec.lon, 500, since).length : null,
+      });
+    }
+    const ranked = BE.rankByPriorities(candidates, BE.getPriorities());
+    const topN = Math.max(1, num("#fTopN") || BE.DEFAULT_TOP_N);
+    const top = ranked.slice(0, topN);
+
+    layer.clearLayers();
+    if ($("#fAll").checked) {
+      for (const c of ranked.slice(topN)) {
+        L.circleMarker([c.rec.lat, c.rec.lon], { radius: 3, color: "#999", weight: 0, fillOpacity: .55 })
+          .bindPopup(popup(c)).addTo(layer);
+      }
+    }
+    state.markers = top.map((c, i) => {
+      const hue = c.bargain.score == null ? 0 : Math.max(0, Math.min(1, (c.bargain.score + 10) / 30));
+      const color = c.bargain.score == null ? "#8a8a8a" : `hsl(${40 + hue * 100},55%,${45 - hue * 10}%)`;
+      const icon = L.divIcon({ className: "", html: `<div class="pin" style="background:${color}">${i + 1}</div>`, iconSize: [24, 24] });
+      return L.marker([c.rec.lat, c.rec.lon], { icon, zIndexOffset: 1000 - i }).bindPopup(popup(c, i)).addTo(layer);
+    });
+    $("#topList").innerHTML = top.map((c, i) =>
+      `<div data-i="${i}"><b>${i + 1}</b><span>${BE.escapeHtml(c.rec.full_address || "–")} · Match ${Math.round(c.match)}</span></div>`).join("");
+    $("#status").textContent = `${ranked.length.toLocaleString()} of ${state.addresses.length.toLocaleString()} houses meet your requirements; best ${top.length} pinned`;
+    if (fit) {
+      // Fit to what is actually drawn, plus 10% of its span on each side
+      // (20% in total) -- The owner's ask, 2026-09-25.
+      const shown = ($("#fAll").checked ? ranked : top).map((c) => [c.rec.lat, c.rec.lon]);
+      if (shown.length) {
+        map.invalidateSize();
+        map.fitBounds(L.latLngBounds(shown).pad(0.1), { maxZoom: 17 });
+      }
+    }
+  }, 120);
+}
+
+function popup(c, i) {
+  const r = c.rec, b = c.bargain;
+  return `<strong>${i != null ? `#${i + 1} ` : ""}${BE.escapeHtml(r.full_address || "–")}</strong><br>
+    Match ${Math.round(c.match)} · Bargain ${b.score != null ? (b.score > 0 ? "+" : "") + Math.round(b.score) : "–"}<br>
+    ${BE.bedsHtml(r)} bd / ${BE.fmtNum(r.baths)} ba · ${BE.fmtInt(r.sqft)} sq ft<br>
+    ${b.estimate && b.estimate.value != null ? BE.fmtMoney(b.estimate.value) + " est. value · " : ""}${c.inc250 != null ? `${c.inc250} incidents ≤250 m` : "incidents unknown (town has its own police)"}
+    <ul>${c.matchExplain.slice(0, 4).map((e) => `<li>${BE.escapeHtml(e)}</li>`).join("")}</ul>
+    <a href="incidents.html?parcel=${encodeURIComponent(r.parcel_id || "")}">Every incident near this house →</a>`;
+}
+
+$("#topList").addEventListener("click", (e) => {
+  const row = e.target.closest("[data-i]");
+  if (!row) return;
+  const m = state.markers[Number(row.dataset.i)];
+  if (m) { map.setView(m.getLatLng(), Math.max(map.getZoom(), 16)); m.openPopup(); }
+});
+$("#loadBtn").addEventListener("click", load);
+$("#fUseEst").checked = BE.getUseBedEstimates();
+$("#fUseEst").addEventListener("change", (e) => BE.setUseBedEstimates(e.target.checked));
+document.querySelectorAll(".side input:not(.be-miles):not(.be-nolimit):not(.be-pr)").forEach((el) => {
+  el.addEventListener("input", () => redraw()); el.addEventListener("change", () => redraw());
+});
+updateLoadButton();
+</script>
+</body>
+</html>

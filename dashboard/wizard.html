@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wizard — House Hunt</title>
+<link rel="stylesheet" href="https://sweetbriarcomputing.com/assets/sweetbriar.css">
+<style>
+  [hidden]{display:none !important} /* the site stylesheet's .btn display otherwise un-hides buttons (2026-12-01) */
+  .wrap{max-width:760px;margin:0 auto;padding:0 var(--gutter, 20px) 60px}
+  header.top{padding:22px 0 8px}
+  header.top h1{margin:0}
+  .steps{display:flex;gap:6px;margin:14px 0 24px}
+  .steps .dot{flex:1;height:4px;border-radius:99px;background:var(--ring)}
+  .steps .dot.done,.steps .dot.current{background:var(--accent)}
+  .panel{background:var(--surface);border:1px solid var(--ring);border-radius:var(--radius);padding:26px 28px;margin-bottom:18px}
+  .step-num{font-size:12px;color:var(--ink-muted);font-weight:600;margin:0 0 6px}
+  .step-q{font-size:20px;font-weight:600;margin:0 0 8px}
+  .step-hint{font-size:13.5px;color:var(--ink-muted);margin:0 0 20px;line-height:1.5}
+  .body{display:flex;flex-direction:column;gap:14px;max-width:520px}
+  .body input,.body select{font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:1px solid var(--ring);background:var(--page);color:var(--ink)}
+  .body input[type=range]{padding:0}
+  .body .field{display:flex;flex-direction:column;gap:6px}
+  .body .field label{font-size:13px;color:var(--ink-muted);font-weight:600}
+  .row2{display:flex;gap:10px;align-items:center}
+  .skip{font-size:12.5px;color:var(--ink-muted);display:flex;gap:6px;align-items:center}
+  .actions{display:flex;justify-content:space-between;margin-top:26px}
+  .card{border:1px solid var(--ring);border-radius:var(--radius);background:var(--page);padding:14px 16px;cursor:pointer;margin-bottom:10px}
+  .card .head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .card .addr{font-weight:600}
+  .card .scores{font-size:13px;white-space:nowrap}
+  .card .meta{font-size:12.5px;color:var(--ink-muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
+  .card .why{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--ring);font-size:13px;line-height:1.6}
+  .card.open .why{display:block}
+  .card .why ul{margin:0;padding-left:18px}
+  .summary{font-size:13.5px;color:var(--ink-muted);margin-bottom:14px;line-height:1.6}
+  .empty{color:var(--ink-muted);text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<header class="sb-site">
+  <div class="sb-site-inner">
+    <a class="sb-brand" href="https://sweetbriarcomputing.com/"><img class="sb-logo" src="https://sweetbriarcomputing.com/assets/logo.png" alt="">sweetbriar<span class="sb-dot">·</span>computing</a>
+    <nav class="sb-nav">
+      <a href="index.html">House Hunt</a><a href="shortlist.html">Shortlist</a><a href="wizard.html" class="active">Wizard</a>
+      <a href="explore.html">Explore</a><a href="compare.html">Compare</a><a href="incidents.html">Incidents</a><a href="valuation.html">Valuation</a><a href="how-it-works.html">How it works</a><a href="demos.html">All views</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <header class="top"><h1>Find your house, one question at a time</h1></header>
+  <div class="steps" id="steps"></div>
+  <div id="stage"></div>
+</div>
+
+<script src="pb-static.js"></script>
+<script src="bargain-engine.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const BE = window.BargainEngine;
+BE.installTips();
+
+const STEPS = ["Area", "Bedrooms", "Budget", "Nearby incidents", "Priorities", "Results"];
+const A = { scope: { maxMiles: 3, street: "" }, minBeds: null, minBaths: null, priceMin: null, priceMax: null,
+            unkBeds: false, unkPrice: false, maxCount: null, radius: 500, years: 3 };
+const state = { step: 0, loadedFor: null, addresses: [], incidents: null, compIndex: null, ratioInfo: null, shown: BE.DEFAULT_TOP_N, ranked: [] };
+let scopeCtl = null;
+
+function num(v) { return v === "" || v == null ? null : Number(v); }
+function go(i) { state.step = i; render(); }
+
+function chrome(q, hint, body, { back = true, next = "Next" } = {}) {
+  return `<div class="panel">
+    <p class="step-num">Question ${state.step + 1} of ${STEPS.length - 1}</p>
+    <p class="step-q">${q}</p><p class="step-hint">${hint}</p>
+    <div class="body">${body}</div>
+    <div class="actions">${back ? '<button class="btn btn-ghost" id="back">Back</button>' : "<span></span>"}
+      <button class="btn" id="next">${next}</button></div></div>`;
+}
+
+function render() {
+  $("#steps").innerHTML = STEPS.map((_, i) => `<div class="dot ${i < state.step ? "done" : i === state.step ? "current" : ""}"></div>`).join("");
+  const s = state.step, stage = $("#stage");
+  if (s === 0) {
+    stage.innerHTML = chrome(`Where should we look? ${BE.tip("scope")}`,
+      "Pick a distance from the reference point in Cheverly, and optionally a single street.",
+      `<div class="row2" id="scopeBox" style="flex-wrap:wrap;align-items:flex-end"></div>`, { back: false });
+    scopeCtl = BE.mountScopePicker($("#scopeBox"), { defaultMiles: A.scope.maxMiles ?? 3 });
+    $("#next").onclick = () => { A.scope = scopeCtl.get(); go(1); };
+  } else if (s === 1) {
+    stage.innerHTML = chrome("How many bedrooms and bathrooms, at minimum?",
+      `Leave blank to skip. Many county records lack a bedroom count ${BE.tip("unknown")}.`,
+      `<input type="number" id="beds" min="0" step="1" placeholder="min bedrooms" value="${A.minBeds ?? ""}">
+       <input type="number" id="baths" min="0" step="0.5" placeholder="min bathrooms" value="${A.minBaths ?? ""}">
+       <label class="skip"><input type="checkbox" id="unk" ${A.unkBeds ? "checked" : ""}> Keep houses with no count on file</label>
+       <label class="skip"><input type="checkbox" id="useEst" ${BE.getUseBedEstimates() ? "checked" : ""}> Use estimated bedrooms where none is confirmed ${BE.tip("bedsEstimate")}</label>`);
+    $("#back").onclick = () => go(0);
+    $("#next").onclick = () => { A.minBeds = num($("#beds").value); A.minBaths = num($("#baths").value); A.unkBeds = $("#unk").checked; BE.setUseBedEstimates($("#useEst").checked); go(2); };
+  } else if (s === 2) {
+    stage.innerHTML = chrome("What's your budget?",
+      `Compared with the asking price when a house is listed ${BE.tip("listPrice")}, otherwise with our Estimated Market Value ${BE.tip("emv")}.`,
+      `<div class="row2"><input type="number" id="pmin" step="5000" placeholder="min $" value="${A.priceMin ?? ""}"><span>to</span>
+       <input type="number" id="pmax" step="5000" placeholder="max $" value="${A.priceMax ?? ""}"></div>
+       <label class="skip"><input type="checkbox" id="unk" ${A.unkPrice ? "checked" : ""}> Keep houses with no price estimate</label>`);
+    $("#back").onclick = () => go(1);
+    $("#next").onclick = () => { A.priceMin = num($("#pmin").value); A.priceMax = num($("#pmax").value); A.unkPrice = $("#unk").checked; go(3); };
+  } else if (s === 3) {
+    stage.innerHTML = chrome(`Any limit on reported incidents nearby? ${BE.tip("incidents")}`,
+      `This is a hard cut-off ${BE.tip("maxCount")}. Leave the count blank to skip it — the next question lets you weigh incidents more gently.`,
+      `<div class="field"><label>Most incidents you'd accept</label><input type="number" id="max" min="0" placeholder="no limit" value="${A.maxCount ?? ""}"></div>
+       <div class="field"><label>…within this many metres ${BE.tip("radius")}</label><input type="number" id="rad" min="50" step="50" value="${A.radius}"></div>
+       <div class="field"><label>…over the last (years) ${BE.tip("lookback")}</label><input type="number" id="yrs" min="1" max="10" value="${A.years}"></div>`);
+    $("#back").onclick = () => go(2);
+    $("#next").onclick = () => { A.maxCount = num($("#max").value); A.radius = num($("#rad").value) || 500; A.years = num($("#yrs").value) || 3; go(4); };
+  } else if (s === 4) {
+    stage.innerHTML = chrome(`What matters most to you? ${BE.tip("priorities")}`,
+      "Slide each factor up or down. These decide the order of your results.",
+      `<div id="prio"></div>`, { next: "Show my matches" });
+    BE.mountPrioritiesPanel($("#prio"));
+    $("#back").onclick = () => go(3);
+    $("#next").onclick = () => { go(5); results(); };
+  } else {
+    stage.innerHTML = `<div class="panel"><p class="step-num">Results</p><p class="step-q" id="head">Loading…</p>
+      <div class="summary" id="sum"></div><div id="list"></div>
+      <div class="actions"><button class="btn btn-ghost" id="back">Change answers</button>
+      <button class="btn btn-ghost" id="more" hidden>Show 20 more</button></div></div>`;
+    $("#back").onclick = () => go(4);
+    $("#more").onclick = () => { state.shown += BE.DEFAULT_TOP_N; drawList(); };
+    $("#list").onclick = (e) => { const c = e.target.closest(".card"); if (c) c.classList.toggle("open"); };
+  }
+}
+
+async function results() {
+  try {
+    const key = JSON.stringify(A.scope);
+    if (state.loadedFor !== key) {            // only reload when the area changed
+      $("#head").textContent = "Loading houses…";
+      state.addresses = await BE.fetchAddressesScoped(A.scope, (n, t) => { $("#head").textContent = `Loading houses… ${n.toLocaleString()} of ${t.toLocaleString()}`; });
+      $("#head").textContent = "Checking nearby incidents…";
+      state.incidents = await BE.fetchIncidentsFor(state.addresses);
+      state.compIndex = BE.buildCompIndex(state.addresses);
+      state.loadedFor = key;
+    }
+    const settings = BE.getValuationSettings();
+    state.ratioInfo = BE.computeAssessmentRatio(state.addresses, settings);
+    const f = { minBeds: A.minBeds, minBaths: A.minBaths, priceMin: A.priceMin, priceMax: A.priceMax,
+                includeUnknownBeds: A.unkBeds, includeUnknownBaths: A.unkBeds, includeUnknownPrice: A.unkPrice };
+    const tol = { maxCount: A.maxCount, radiusMeters: A.radius, sinceYears: A.years };
+    const ctx = { compIndex: state.compIndex, ratioInfo: state.ratioInfo, settings };
+    const since = BE.sinceFromYears(A.years);
+    const cands = [];
+    for (const rec of state.addresses) {
+      if (!BE.passesFilters(rec, f, ctx) || !BE.toleranceCheck(rec, state.incidents, tol).passes) continue;
+      const has = BE.incidentsKnown(rec);
+      cands.push({ rec, bargain: BE.bargainScore(rec, state.compIndex, state.ratioInfo, settings),
+                   inc250: has ? state.incidents.near(rec.lat, rec.lon, 250, since).length : null,
+                   inc500: has ? state.incidents.near(rec.lat, rec.lon, 500, since).length : null });
+    }
+    state.ranked = BE.rankByPriorities(cands, BE.getPriorities());
+    state.shown = BE.DEFAULT_TOP_N;
+    $("#head").innerHTML = state.ranked.length ? `Your best matches ${BE.tip("match")}` : "Nothing matched every answer";
+    $("#sum").innerHTML = `${cands.length.toLocaleString()} of ${state.addresses.length.toLocaleString()} houses in this area meet your requirements. ` +
+      `Showing the best, ranked by your priorities. Click one to see why.`;
+    drawList();
+  } catch (err) {
+    $("#head").textContent = `Something went wrong: ${err.message}`;
+  }
+}
+
+function drawList() {
+  $("#list").innerHTML = state.ranked.length ? state.ranked.slice(0, state.shown).map((c, i) => {
+    const r = c.rec, b = c.bargain;
+    return `<div class="card"><div class="head"><span class="addr">#${i + 1} ${BE.escapeHtml(r.full_address || "–")}</span>
+      <span class="scores"><b>Match ${Math.round(c.match)}</b> · Bargain ${b.score != null ? (b.score > 0 ? "+" : "") + Math.round(b.score) : "–"}</span></div>
+      <div class="meta"><span>${BE.bedsHtml(r)} bd / ${BE.fmtNum(r.baths)} ba</span><span>${BE.fmtInt(r.sqft)} sq ft</span>
+      <span>${b.estimate && b.estimate.value != null ? BE.fmtMoney(b.estimate.value) : "–"} est. value</span><span>${c.inc250 ?? "unknown"} incidents ≤250 m</span></div>
+      <div class="why"><ul>${c.matchExplain.concat(b.explanation || []).map((e) => `<li>${BE.escapeHtml(e)}</li>`).join("")}</ul></div></div>`;
+  }).join("") : '<p class="empty">Try a wider area or loosening an answer.</p>';
+  $("#more").hidden = state.shown >= state.ranked.length;
+}
+
+render();
+</script>
+</body>
+</html>

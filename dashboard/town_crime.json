@@ -1,0 +1,20 @@
+{
+  "_about": "Town-wide crime counts published by towns with their own police, whose incidents are absent from the Prince George's County feed (see scripts/check_incident_coverage.py). Town-wide totals only -- no locations, so never used in any per-house score; shown as context beside the 'incomplete here' warning. Entered by hand from the cited page on 2026-09-25; the page is an HTML table, not a data feed, so it is not collected by script. 'null' = the town published N/A.",
+  "Cheverly": {
+    "source": "Cheverly Police Department, Monthly Crime Statistics",
+    "source_url": "https://cheverly-md.gov/255/Monthly-Crime-Statistics",
+    "checked_on": "2026-09-25",
+    "note": "2021 is N/A for the full year; 2023 is published for January-May only and 2024 for January-July.",
+    "annual": {
+      "2018": {"Homicide": 0, "Rape/Sexual Assault": 1, "Robbery (incl. carjacking)": 14, "Assault": 31, "Burglary": 22, "Larceny/Theft (incl. fraud)": 111, "Motor Vehicle Theft": 6, "Arson": 0, "Vandalism": 20, "Total": 205},
+      "2019": {"Homicide": 0, "Rape/Sexual Assault": 1, "Robbery (incl. carjacking)": 14, "Assault": 25, "Burglary": 16, "Larceny/Theft (incl. fraud)": 103, "Motor Vehicle Theft": 15, "Arson": 0, "Vandalism": 15, "Total": 189},
+      "2020": {"Homicide": 0, "Rape/Sexual Assault": 1, "Robbery (incl. carjacking)": 7, "Assault": 59, "Burglary": 10, "Larceny/Theft (incl. fraud)": 87, "Motor Vehicle Theft": 17, "Arson": 0, "Vandalism": 16, "Total": 197},
+      "2021": null,
+      "2022": {"Homicide": 0, "Rape/Sexual Assault": 0, "Robbery (incl. carjacking)": 5, "Assault": 10, "Burglary": 4, "Larceny/Theft (incl. fraud)": 74, "Motor Vehicle Theft": 6, "Arson": 0, "Vandalism": 11, "Total": 110}
+    },
+    "partial": {
+      "2023 (Jan-May)": {"Homicide": 1, "Rape/Sexual Assault": 0, "Robbery (incl. carjacking)": 1, "Assault": 9, "Burglary": 4, "Larceny/Theft (incl. fraud)": 6, "Motor Vehicle Theft": 15, "Arson": 0, "Vandalism": 28, "Total": 64},
+      "2024 (Jan-Jul)": {"Homicide": 0, "Rape/Sexual Assault": 1, "Robbery (incl. carjacking)": 1, "Assault": 8, "Burglary": 1, "Larceny/Theft (incl. fraud)": 35, "Motor Vehicle Theft": 17, "Arson": 0, "Vandalism": 6, "Total": 69}
+    }
+  }
+}

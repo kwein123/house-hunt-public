@@ -1,0 +1,22 @@
+{
+  "measured_on": "2026-12-02",
+  "method": "Most common bedroom count among the 12 most similar houses with a confirmed count (same type and baths; nearest in size, stories, basement, age, location).",
+  "tested_houses": 2843,
+  "confirmed_houses": 14339,
+  "exact": 0.521,
+  "within_one": 0.891,
+  "by_agreement": {
+    "high (>=75% agree)": {
+      "houses": 788,
+      "exact": 0.763
+    },
+    "medium (50-74%)": {
+      "houses": 1358,
+      "exact": 0.482
+    },
+    "low (<50%)": {
+      "houses": 697,
+      "exact": 0.323
+    }
+  }
+}

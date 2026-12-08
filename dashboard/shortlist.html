@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shortlist — House Hunt</title>
+<link rel="stylesheet" href="https://sweetbriarcomputing.com/assets/sweetbriar.css">
+<style>
+  [hidden]{display:none !important} /* the site stylesheet's .btn display otherwise un-hides buttons (2026-12-01) */
+  .wrap{max-width:960px;margin:0 auto;padding:0 var(--gutter, 20px) 60px}
+  header.top{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:22px 0 14px}
+  header.top h1{margin:0}
+  .sub{font-family:var(--font-sans);font-size:14px;color:var(--ink-muted)}
+  .panel{background:var(--surface);border:1px solid var(--ring);border-radius:var(--radius);padding:18px 20px;margin-bottom:18px}
+  .panel-head{font-family:var(--font-sans);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);margin:0 0 14px}
+  .row{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+  .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px 16px}
+  .field{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .field label{font-size:12px;color:var(--ink-muted);font-weight:600}
+  .field .row2{display:flex;gap:6px}
+  .field input,.field select{font:inherit;font-size:14px;padding:7px 9px;border-radius:6px;border:1px solid var(--ring);background:var(--page);color:var(--ink);width:100%}
+  .field input[type=range]{padding:0}
+  .toggles{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:13px}
+  .toggles label{display:flex;align-items:center;gap:6px}
+  .note{margin:10px 0 0;font-size:12px;color:var(--ink-muted);line-height:1.6}
+  .note b{color:var(--ink);font-weight:600}
+  details.prio summary{cursor:pointer;font-family:var(--font-sans);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted)}
+  details.prio[open] summary{margin-bottom:14px}
+  .rank-list{display:flex;flex-direction:column;gap:10px}
+  .fc-badge{border:1px solid var(--ring);border-radius:99px;padding:0 8px;color:var(--ink);font-weight:600}
+  /* Busy while re-ranking (2026-12-01). The page can't take input while it
+     computes, so it says so: the results dim, an "Updating" pill appears by the
+     count, and the pointer shows "wait". The delay means quick updates never flicker. */
+  .rank-list{transition:opacity .15s ease .15s}
+  body.busy .rank-list{opacity:.45}
+  body.busy, body.busy *{cursor:wait !important}
+  .busy-pill{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:1px 9px;border-radius:99px;
+    border:1px solid var(--ring);font-size:12px;color:var(--ink-muted);opacity:0;transition:opacity .15s ease .15s}
+  body.busy .busy-pill{opacity:1}
+  .busy-pill::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;
+    animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.busy-pill::before{animation:none}}
+  .card{border:1px solid var(--ring);border-radius:var(--radius);background:var(--page);padding:14px 16px;cursor:pointer}
+  .card .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .card .addr{font-weight:600;font-size:15px}
+  .card .rank{color:var(--ink-muted);font-weight:400;margin-right:6px}
+  .card .city{color:var(--ink-muted);font-size:12.5px;margin-left:6px}
+  .card .forsale{margin-left:8px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb, var(--green) 16%, transparent);color:var(--green)}
+  .card .scores{display:flex;gap:14px;font-size:13px;white-space:nowrap}
+  .card .match{font-weight:700}
+  .card .bargain.good{color:var(--green)}
+  .card .meta{font-size:12.5px;color:var(--ink-muted);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap}
+  .card .why{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--ring);font-size:13px;line-height:1.6;color:var(--ink-2)}
+  .card .why h4{margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-muted)}
+  .card .why ul{margin:0;padding-left:18px}
+  .card.open .why{display:block}
+  .empty{color:var(--ink-muted);text-align:center;padding:40px 0}
+  .more{display:flex;justify-content:center;margin-top:14px}
+</style>
+</head>
+<body>
+<header class="sb-site">
+  <div class="sb-site-inner">
+    <a class="sb-brand" href="https://sweetbriarcomputing.com/"><img class="sb-logo" src="https://sweetbriarcomputing.com/assets/logo.png" alt="">sweetbriar<span class="sb-dot">·</span>computing</a>
+    <nav class="sb-nav">
+      <a href="index.html">House Hunt</a>
+      <a href="shortlist.html" class="active">Shortlist</a>
+      <a href="wizard.html">Wizard</a>
+      <a href="explore.html">Explore</a>
+      <a href="compare.html">Compare</a>
+      <a href="incidents.html">Incidents</a>
+      <a href="valuation.html">Valuation</a>
+      <a href="how-it-works.html">How it works</a><a href="demos.html">All views</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Shortlist</h1>
+      <p class="sub" style="max-width:60ch;line-height:1.5;margin-top:6px">
+        The houses that best fit what you care about, ranked by a Match Score built from your
+        own priorities — including how good a deal each one is.
+      </p>
+    </div>
+    <span class="sub" id="status">not loaded</span>
+  </header>
+
+  <section class="panel">
+    <p class="panel-head">Where to look</p>
+    <div class="row">
+      <div class="row" id="scope"></div>
+      <button type="button" class="btn" id="loadBtn">Load houses</button>
+    </div>
+    <p class="note" id="coverageNote"></p>
+  </section>
+
+  <section class="panel">
+    <p class="panel-head">Requirements <span id="gateTip"></span></p>
+    <div class="filters">
+      <div class="field"><label for="fBeds">Min bedrooms</label><input type="number" id="fBeds" min="0" step="1"></div>
+      <div class="field"><label for="fBaths">Min bathrooms</label><input type="number" id="fBaths" min="0" step="0.5"></div>
+      <div class="field"><label>Price range <span data-tip="emv"></span></label>
+        <div class="row2"><input type="number" id="fPriceMin" min="0" step="5000" placeholder="min $"><input type="number" id="fPriceMax" min="0" step="5000" placeholder="max $"></div></div>
+      <div class="field"><label for="fType">Property type <span data-tip="propertyType"></span></label><select id="fType"><option value="">Any</option></select></div>
+      <div class="field" id="fcField" hidden><label for="fFc">Foreclosure filing <span data-tip="foreclosure"></span></label><select id="fFc">
+        <option value="">Don't filter</option><option value="6">Filed in the last 6 months</option><option value="12">Filed in the last 12 months</option>
+        <option value="24">Filed in the last 2 years</option><option value="0">Filed at any time</option></select></div>
+      <div class="field"><label for="fMaxCount">Max incidents nearby <span data-tip="maxCount"></span></label><input type="number" id="fMaxCount" min="0" step="1" placeholder="no limit"></div>
+      <div class="field"><label for="fRadius">…within (m) <span data-tip="radius"></span></label><input type="number" id="fRadius" min="50" step="50" value="500"></div>
+      <div class="field"><label for="fYears">…in the last (years) <span data-tip="lookback"></span></label><input type="number" id="fYears" min="1" max="10" step="1" value="3"></div>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="fForSale"> Only houses currently for sale <span data-tip="forSale"></span></label>
+      <label><input type="checkbox" id="fUnkBeds"> Include houses with unknown bedrooms/baths <span data-tip="unknown"></span></label>
+      <label><input type="checkbox" id="fUseEst"> Use estimated bedrooms where none is confirmed <span data-tip="bedsEstimate"></span></label>
+      <label><input type="checkbox" id="fUnkPrice"> Include houses with no price estimate</label>
+      <label><input type="checkbox" id="fNonRes"> Include non-residential properties <span data-tip="nonResidential"></span></label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <details class="prio" id="prioBox">
+      <summary>Your priorities <span data-tip="priorities"></span></summary>
+      <div id="priorities"></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <p class="panel-head">Best matches <span data-tip="topN"></span> <span id="resultCount" class="sub" style="text-transform:none;font-weight:400;letter-spacing:0"></span><span class="busy-pill" id="busyPill" role="status" aria-live="polite">Updating…</span></p>
+    <p class="note" style="margin:0 0 12px">Click any house to see why it ranks where it does.
+      Match Score <span data-tip="match"></span> · Bargain Score <span data-tip="bargain"></span></p>
+    <div class="rank-list" id="rankList"><p class="empty">Choose where to look, then Load houses.</p></div>
+    <div class="more"><button type="button" class="btn btn-ghost" id="moreBtn" hidden>Show 20 more</button></div>
+  </section>
+</div>
+
+<script src="pb-static.js"></script>
+<script src="bargain-engine.js"></script>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const BE = window.BargainEngine;
+BE.installTips();
+document.querySelectorAll("[data-tip]").forEach((el) => { el.outerHTML = BE.tip(el.dataset.tip); });
+$("#gateTip").innerHTML = BE.tip("filtersGate");
+
+const state = { addresses: [], incidents: null, compIndex: null, ratioInfo: null, loaded: false, shown: BE.DEFAULT_TOP_N, ranked: [] };
+const loadDirty = BE.makeDirtyTracker();
+
+const scope = BE.mountScopePicker($("#scope"), { onChange: updateLoadButton });
+BE.mountPrioritiesPanel($("#priorities"), () => rerank());
+
+function updateLoadButton() {
+  const dirty = loadDirty.isDirty(scope.get());
+  $("#loadBtn").disabled = !dirty;
+  $("#loadBtn").className = dirty ? "btn" : "btn btn-ghost";
+}
+
+function num(id) { const v = $(id).value; return v === "" ? null : Number(v); }
+function readFilters() {
+  return {
+    minBeds: num("#fBeds"), minBaths: num("#fBaths"),
+    priceMin: num("#fPriceMin"), priceMax: num("#fPriceMax"),
+    propertyType: $("#fType").value,
+    forSaleOnly: $("#fForSale").checked,
+    includeUnknownBeds: $("#fUnkBeds").checked, includeUnknownBaths: $("#fUnkBeds").checked,
+    useBedEstimates: $("#fUseEst").checked,
+    includeUnknownPrice: $("#fUnkPrice").checked,
+    includeNonResidential: $("#fNonRes").checked,
+    foreclosureMonths: $("#fFc").value === "" ? null : Number($("#fFc").value),
+    tolerance: { maxCount: num("#fMaxCount"), radiusMeters: num("#fRadius") || 500,
+                 sinceYears: num("#fYears") || null, includeUnknown: false },
+  };
+}
+
+async function load() {
+  const snap = scope.get();
+  $("#loadBtn").disabled = true;
+  const t0 = performance.now();
+  try {
+    $("#status").textContent = "loading houses…";
+    state.addresses = await BE.fetchAddressesScoped(snap, (n, total) => {
+      $("#status").textContent = `loading houses… ${n.toLocaleString()} of ${total.toLocaleString()}`;
+    });
+    $("#status").textContent = "loading nearby incidents…";
+    state.incidents = await BE.fetchIncidentsFor(state.addresses, (n, total) => {
+      $("#status").textContent = `loading nearby incidents… ${n.toLocaleString()} of ${total.toLocaleString()}`;
+    });
+    // Private view only: on the public site this comes back null and the filter stays hidden.
+    const fc = await BE.fetchForeclosures();
+    BE.attachForeclosures(state.addresses, fc);
+    $("#fcField").hidden = !fc;
+    if (!fc) $("#fFc").value = "";
+    state.compIndex = BE.buildCompIndex(state.addresses);
+    state.bargainCache = state.incCache = null; state.bargainKey = state.incKey = undefined;
+    state.ratioInfo = BE.computeAssessmentRatio(state.addresses, BE.getValuationSettings());
+    state.loaded = true;
+    const types = [...new Set(state.addresses.map((r) => r.property_type).filter(Boolean))].sort();
+    const cur = $("#fType").value;
+    $("#fType").innerHTML = '<option value="">Any</option>' + types.map((t) => `<option>${BE.escapeHtml(t)}</option>`).join("");
+    if (types.includes(cur)) $("#fType").value = cur;
+    $("#status").textContent = `${state.addresses.length.toLocaleString()} houses · ${state.incidents.count.toLocaleString()} incidents · loaded in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    updateCoverage();
+    loadDirty.markClean(snap);
+    rerank();
+  } catch (err) {
+    $("#status").textContent = `error loading: ${err.message}`;
+  } finally {
+    updateLoadButton();
+  }
+}
+
+function updateCoverage() {
+  const a = state.addresses, n = a.length || 1;
+  const pc = (f) => Math.round(100 * a.filter(f).length / n);
+  const newest = state.incidents && state.incidents.newest ? new Date(state.incidents.newest).toISOString().slice(0, 10) : "none loaded";
+  const s = BE.getValuationSettings(), r = state.ratioInfo;
+  $("#coverageNote").innerHTML =
+    `Data on file: <b>bedrooms</b> ${pc((x) => !BE.isMissing(x.beds))}% confirmed, ${pc((x) => BE.isMissing(x.beds) && !BE.isMissing(x.beds_est))}% estimated${BE.tip("bedsEstimate")} · <b>sq ft</b> ${pc((x) => !BE.isMissing(x.sqft))}% · ` +
+    `<b>assessed value</b> ${pc((x) => !BE.isMissing(x.assessed_value))}% · <b>location</b> ${pc(BE.hasCoords)}%. ` +
+    `Incident data through <b>${newest}</b>${BE.tip("incidents")}. ` +
+    `Values use ${BE.fmtPct(s.appreciationRate)}/yr appreciation${BE.tip("appreciation")} and a ${r.ratio.toFixed(2)} assessed-to-market ratio${BE.tip("ratio")} — <a href="valuation.html">adjust</a>.`;
+}
+
+let rerankTimer = null, rerankSeq = 0;
+function rerank() {
+  if (!state.loaded) return;
+  clearTimeout(rerankTimer);
+  rerankTimer = setTimeout(runRerank, 120);
+}
+// Let the browser paint (the busy state) before the page blocks to compute.
+const nextPaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+function setBusy(on) {
+  document.body.classList.toggle("busy", on);
+  $("#rankList").setAttribute("aria-busy", on ? "true" : "false");
+}
+// A house's value and incident counts don't depend on the filters or
+// priorities, so each is computed once per load (and per valuation setting
+// or look-back) instead of on every keystroke (2026-12-01).
+function bargainFor(rec, settings) {
+  const key = JSON.stringify(settings) + "|" + state.ratioInfo.ratio;
+  if (state.bargainKey !== key) { state.bargainKey = key; state.bargainCache = new Map(); }
+  let b = state.bargainCache.get(rec);
+  if (!b) { b = BE.bargainScore(rec, state.compIndex, state.ratioInfo, settings); state.bargainCache.set(rec, b); }
+  return b;
+}
+function incidentCounts(rec, since) {
+  if (state.incKey !== since) { state.incKey = since; state.incCache = new Map(); }
+  let c = state.incCache.get(rec);
+  if (!c) {
+    c = BE.incidentsKnown(rec)
+      ? [state.incidents.near(rec.lat, rec.lon, 250, since).length, state.incidents.near(rec.lat, rec.lon, 500, since).length]
+      : [null, null];
+    state.incCache.set(rec, c);
+  }
+  return c;
+}
+async function runRerank() {
+  const seq = ++rerankSeq;
+  setBusy(true);
+  await nextPaint();
+  if (seq !== rerankSeq) return;          // a newer change is already on its way
+  try {
+    const f = readFilters();
+    const settings = BE.getValuationSettings();
+    const ctx = { compIndex: state.compIndex, ratioInfo: state.ratioInfo, settings };
+    const since = BE.sinceFromYears(f.tolerance.sinceYears);
+    const candidates = [];
+    for (const rec of state.addresses) {
+      if (!BE.passesFilters(rec, f, ctx)) continue;
+      if (!BE.toleranceCheck(rec, state.incidents, f.tolerance).passes) continue;
+      const [inc250, inc500] = incidentCounts(rec, since);
+      candidates.push({ rec, bargain: bargainFor(rec, settings), inc250, inc500 });
+    }
+    state.ranked = BE.rankByPriorities(candidates, BE.getPriorities());
+    state.passing = candidates.length;
+    state.shown = BE.DEFAULT_TOP_N;
+    render();
+  } finally {
+    if (seq === rerankSeq) setBusy(false);
+  }
+}
+function card(c, i) {
+  const r = c.rec, b = c.bargain;
+  const bargainTxt = b.score != null ? `${b.score > 0 ? "+" : ""}${Math.round(b.score)}` : "–";
+  const est = b.estimate && b.estimate.value != null ? BE.fmtMoney(b.estimate.value) : "–";
+  return `
+    <div class="card">
+      <div class="head">
+        <div><span class="rank">#${i + 1}</span><span class="addr">${BE.escapeHtml(r.full_address || "–")}</span>
+          <span class="city">${BE.escapeHtml(r.city || "")} ${BE.escapeHtml(r.zip || "")}</span>
+          ${r.listing_status === "for_sale" ? `<span class="forsale">For sale${!BE.isMissing(r.list_price) ? " · " + BE.fmtMoney(r.list_price) : ""}</span>` : ""}</div>
+        <div class="scores"><span class="match">Match ${Math.round(c.match)}</span>
+          <span class="bargain ${b.score > 0 ? "good" : ""}">Bargain ${bargainTxt}</span></div>
+      </div>
+      <div class="meta">
+        <span>${BE.bedsHtml(r)} bd / ${BE.fmtNum(r.baths)} ba</span>
+        ${BE.foreclosureHtml(r)}
+        ${r.flood_sfha === "yes" ? `<span>flood zone ${BE.escapeHtml(r.flood_zone || "")}${BE.tip("floodZone")}</span>` : ""}
+        ${r.historic_site === "yes" ? `<span>historic site${BE.tip("historicSite")}</span>` : ""}
+        ${!BE.isMissing(r.total_rooms) ? `<span>${r.total_rooms} rooms</span>` : ""}
+        <span>${BE.fmtInt(r.sqft)} sq ft</span>
+        <span>${est} est. value</span>
+        <span>${c.inc250 ?? `incidents unknown${BE.tip("noCoverage")}`}${c.inc250 != null ? " incidents ≤250 m" : ""}</span>
+        <span>${BE.fmtNum(r.distance_mi, 2)} mi</span>
+      </div>
+      <div class="why">
+        <h4>Match Score ${Math.round(c.match)} — based on ${Math.round(c.coverage * 100)}% of your priorities</h4>
+        <ul>${c.matchExplain.map((e) => `<li>${BE.escapeHtml(e)}</li>`).join("")}</ul>
+        <h4>Value</h4>
+        <ul>${[...(b.explanation.length ? b.explanation : [b.reason || "Not enough data to estimate value."]),
+               BE.rentcastValueText(r, b.estimate && b.estimate.value)].filter(Boolean).map((e) => `<li>${BE.escapeHtml(e)}</li>`).join("")}</ul>
+        <p style="margin:10px 0 0"><a href="incidents.html?parcel=${encodeURIComponent(r.parcel_id || "")}">See every incident near this house →</a></p>
+      </div>
+    </div>`;
+}
+
+function render() {
+  const list = state.ranked;
+  $("#resultCount").textContent = `— top ${Math.min(state.shown, list.length)} of ${list.length.toLocaleString()} houses meeting your requirements`;
+  $("#rankList").innerHTML = list.length
+    ? list.slice(0, state.shown).map(card).join("")
+    : '<p class="empty">No house meets every requirement. Try loosening one, or widening the area.</p>';
+  $("#moreBtn").hidden = state.shown >= list.length;
+}
+
+$("#rankList").addEventListener("click", (e) => {
+  const c = e.target.closest(".card");
+  if (c) c.classList.toggle("open");
+});
+$("#moreBtn").addEventListener("click", () => { state.shown += BE.DEFAULT_TOP_N; render(); });
+$("#loadBtn").addEventListener("click", load);
+// One setting for every page (the Match Score reads it too), so it is saved.
+$("#fUseEst").checked = BE.getUseBedEstimates();
+$("#fUseEst").addEventListener("change", (e) => BE.setUseBedEstimates(e.target.checked));
+document.querySelectorAll(".filters input, .filters select, .toggles input").forEach((el) => {
+  el.addEventListener("input", rerank);
+  el.addEventListener("change", rerank);
+});
+window.addEventListener("storage", (e) => {
+  if (e.key && e.key.startsWith("bargainValuation") && state.loaded) {
+    state.ratioInfo = BE.computeAssessmentRatio(state.addresses, BE.getValuationSettings());
+    updateCoverage(); rerank();
+  }
+});
+updateLoadButton();
+</script>
+</body>
+</html>

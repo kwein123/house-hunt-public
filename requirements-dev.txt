@@ -1,0 +1,14 @@
+-r requirements.txt
+pytest>=8.0
+# Needed by tests/test_news_pipeline.py -- the pipeline is asyncio,
+# so its tests are coroutines. asyncio_mode=auto in pytest.ini means they
+# do not each need an explicit marker.
+pytest-asyncio>=0.23
+
+# The web monitor's tests (tests/test_news_web.py) import FastAPI, and
+# starlette's TestClient drives the app through httpx. Pulled in here so
+# the one documented command in docs/testing.md runs the WHOLE suite --
+# without this the suite stopped at collection with ModuleNotFoundError,
+# which reads like a broken repo rather than a missing optional extra.
+-r requirements-web.txt
+httpx>=0.27

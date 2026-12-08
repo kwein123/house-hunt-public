@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>House Hunt — All views</title>
+<link rel="stylesheet" href="https://sweetbriarcomputing.com/assets/sweetbriar.css">
+<style>
+  [hidden]{display:none !important} /* the site stylesheet's .btn display otherwise un-hides buttons (2026-12-01) */
+  .wrap{max-width:820px;margin:0 auto;padding:0 var(--gutter, 20px) 60px}
+  header.top{padding:22px 0 14px}
+  header.top h1{margin:0}
+  header.top .sub{font-family:var(--font-sans);font-size:14px;color:var(--ink-muted);max-width:62ch;line-height:1.55;margin-top:8px}
+  .list{display:flex;flex-direction:column;gap:12px;margin-top:24px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--ring);border-radius:var(--radius);background:var(--surface);text-decoration:none;color:inherit}
+  .item:hover{background:color-mix(in srgb, var(--accent) 6%, transparent)}
+  .item .name{font-size:16px;font-weight:600;margin:0 0 4px}
+  .item .desc{font-size:13.5px;color:var(--ink-muted);line-height:1.5;max-width:52ch}
+  .item .go{font-size:13px;color:var(--ink-muted);white-space:nowrap}
+  .note{font-size:12.5px;color:var(--ink-muted);margin-top:28px;line-height:1.6}
+</style>
+</head>
+<body>
+<header class="sb-site">
+  <div class="sb-site-inner">
+    <a class="sb-brand" href="https://sweetbriarcomputing.com/"><img class="sb-logo" src="https://sweetbriarcomputing.com/assets/logo.png" alt="">sweetbriar<span class="sb-dot">·</span>computing</a>
+    <nav class="sb-nav">
+      <a href="index.html">House Hunt</a>
+      <a href="shortlist.html">Shortlist</a>
+      <a href="wizard.html">Wizard</a>
+      <a href="explore.html">Explore</a>
+      <a href="compare.html">Compare</a>
+      <a href="incidents.html">Incidents</a>
+      <a href="valuation.html">Valuation</a>
+      <a href="how-it-works.html">How it works</a><a href="demos.html" class="active">All views</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Five ways to look at the same houses</h1>
+    <p class="sub">
+      Same underlying data — Prince George's County records, RentCast enrichment, and the
+      Address News Agent's findings — shown five different ways. Try a few and see which
+      actually helps you decide.
+    </p>
+  </header>
+
+  <div class="list">
+    <a class="item" href="index.html">
+      <div>
+        <p class="name">Dashboard</p>
+        <p class="desc">The original: a sortable, filterable table plus a map tab. Everything, all at once.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="shortlist.html">
+      <div>
+        <p class="name">Shortlist</p>
+        <p class="desc">Set your criteria once, get a ranked list by Bargain Score, with the actual numbers behind every score.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="wizard.html">
+      <div>
+        <p class="name">Wizard</p>
+        <p class="desc">One question at a time — bedrooms, budget, tolerance for nearby problems — instead of a wall of filter fields.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="explore.html">
+      <div>
+        <p class="name">Explore</p>
+        <p class="desc">The map is the whole page. Pin color shows Bargain Score at a glance; filters live in a side panel.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="compare.html">
+      <div>
+        <p class="name">Compare</p>
+        <p class="desc">Pick 2–3 finalists and see their numbers side by side — for deciding between houses, not browsing all of them.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="incidents.html">
+      <div>
+        <p class="name">Incidents</p>
+        <p class="desc">Every police-reported incident near one house, ranked by how serious, how close and how recent each one is.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>
+    <a class="item" href="how-it-works.html">
+      <div>
+        <p class="name">How it works</p>
+        <p class="desc">An interactive map of the whole system: the machines, the private network, the data pipeline, the local AI model and these pages, and how they connect. Zoom in, or open pieces in place.</p>
+      </div>
+      <span class="go">Open →</span>
+    </a>  </div>
+
+  <p class="note">
+    Each page loads its own data independently — there's no shared session between them.
+    A wider "distance from reference point" scope means a longer load and a bigger page in memory,
+    on purpose: the point is a fast, fully-loaded feel once it's in, not a lean initial load.
+  </p>
+</div>
+</body>
+</html>
