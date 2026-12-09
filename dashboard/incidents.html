@@ -354,8 +354,10 @@ fetch("judge_audit_summary.json").then((r) => r.ok ? r.json() : null).then((a) =
   const n = a.sampled - (a.failed || 0);
   if (n <= 0) return;                     // every re-check failed: nothing to report
   const day = new Date(a.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  // "qwen4:latest" -> "Qwen4", "qwen3:8b" -> "Qwen3 8B" (ADR 0018: the model changes over time).
+  const model = a.model ? " (" + BE.escapeHtml(a.model.replace(/:latest$/, "").replace(/^qwen/, "Qwen").replace(/:(\w+)$/, (_, s) => " " + s.toUpperCase())) + ")" : "";
   $("#judgeAudit").innerHTML = `<b>How these are judged:</b> the distance labels come from fixed rules, not an AI. ` +
-    `On ${day} a local AI model re-checked ${a.sampled.toLocaleString()} of ${a.items_judged.toLocaleString()} rule verdicts ` +
+    `On ${day} a local AI model${model} re-checked ${a.sampled.toLocaleString()} of ${a.items_judged.toLocaleString()} rule verdicts ` +
     `from ${a.houses} random houses: same decision on <b>${a.write_agreed} of ${n}</b>, ` +
     `close confidence on ${a.agreed} (${Math.round(100 * a.agreed / n)}%)${BE.tip("judgeAudit")}.`;
   $("#judgeAudit").hidden = false;

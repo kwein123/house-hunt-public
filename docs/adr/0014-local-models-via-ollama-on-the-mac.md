@@ -1,7 +1,9 @@
 # 0014. Local models served by Ollama on the owner's Mac, pinned per request
 
 Date: 2026-11-14 (retroactive: records decisions made 2026-08-29 .. 2026-09-23)
-Status: Accepted (documented after the fact from code, ADRs and CONTEXT.md)
+Status: Accepted (documented after the fact from code, ADRs and CONTEXT.md).
+Model choice updated 2026-12-09 by ADR 0018: both jobs now default to
+`qwen4:latest`; the Qwen3 models below are the history.
 
 ## Context
 
@@ -44,7 +46,9 @@ Evidence of why local:
   CLIs have circuit breakers for repeated Ollama failures.
 - Throughput is bounded at roughly one structured call per ~4 s, which is
   why ADR 0008 pushed everything structured out of the model.
-- Model names are scattered (agent.py, test_ollama_toolcall.py, judge.py
-  env default). Changing a model means editing more than one place, and
+- Model names were scattered (agent.py, test_ollama_toolcall.py, judge.py
+  env default), so changing a model meant editing more than one place.
+  Fixed 2026-12-09 (ADR 0018): both are now environment defaults,
+  `INVENTORY_MODEL` and `NEWS_JUDGE_MODEL`. And
   the newsletter cache key includes the model name, so a model change
   re-asks every passage (by design).

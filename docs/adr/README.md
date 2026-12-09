@@ -21,10 +21,12 @@ handoffs (each says so in its Date line).
 | [0011](0011-cheverly-police-log-from-the-town-newsletter.md) | Cheverly incidents from the town newsletter's police log | Accepted, loaded |
 | [0012](0012-town-news-from-the-cheverly-newsletter.md) | Town news from the Cheverly newsletter (`area_news`) | Accepted, built |
 | [0013](0013-public-record-fields-estimated-bedrooms-and-melissa-trial.md) | Public-record fields, estimated bedrooms, Melissa trial | Accepted; Melissa trial not started (per 2026-10-07 handoff) |
-| [0014](0014-local-models-via-ollama-on-the-mac.md) | Local models served by Ollama on the Mac | Accepted (retroactive) |
+| [0014](0014-local-models-via-ollama-on-the-mac.md) | Local models served by Ollama on the Mac | Accepted (retroactive); model choice updated by 0018 |
 | [0015](0015-single-shot-structured-output-for-model-judgment.md) | Model judgment as single-shot structured output, validated by code | Accepted (retroactive) |
 | [0016](0016-static-dashboard-reading-pocketbase-directly.md) | Static dashboard reading Pocketbase from the browser | Accepted for private use; public site is a static snapshot instead (addendum 2026-12-01) |
 | [0017](0017-manual-monthly-batch-as-the-schedule.md) | Hand-started monthly script is the only scheduler | Accepted (retroactive); weekly RentCast launchd job added 2026-12-01 |
+| [0018](0018-move-local-models-to-qwen4.md) | Move the local models from Qwen3 to Qwen4 | Accepted 2026-12-09; updates 0014's model choice |
 
 Reading order for a newcomer: 0004 (the principle), 0001/0010 (data),
-0002/0016 (storage and UI), 0014/0015 (how models are used), then the rest.
+0002/0016 (storage and UI), 0014/0015/0018 (how models are used and
+replaced), then the rest.

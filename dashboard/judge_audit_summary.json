@@ -1,27 +1,27 @@
 {
- "run_id": "audit-20261202-1204-137f25",
- "at": "2026-12-02T17:19:56+00:00",
- "model": "qwen3:8b",
+ "run_id": "audit-20261209-0906-bb1b6f",
+ "at": "2026-12-09T14:29:51+00:00",
+ "model": "qwen4:latest",
  "rules_version": "rules-v1",
  "houses": 120,
- "items_judged": 12809,
+ "items_judged": 12498,
  "sampled": 150,
  "failed": 0,
- "agreed": 124,
+ "agreed": 132,
  "write_agreed": 150,
  "tolerance": 0.15,
  "by_band": {
   "250-500 m": {
-   "sampled": 104,
-   "agreed": 93
+   "sampled": 110,
+   "agreed": 94
   },
   "100-250 m": {
-   "sampled": 39,
-   "agreed": 25
+   "sampled": 35,
+   "agreed": 34
   },
   "under 100 m": {
-   "sampled": 7,
-   "agreed": 6
+   "sampled": 5,
+   "agreed": 4
   }
  }
 }

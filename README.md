@@ -28,8 +28,10 @@ explained.
 ## How it's built
 
 - **Python pipeline** on a Mac: county and state open data, a RentCast API
-  client with a hard spending guard, a local model (qwen3 8B via Ollama) for
-  two single-shot, schema-checked judgment jobs.
+  client with a hard spending guard, a local model via Ollama for
+  two single-shot, schema-checked judgment jobs: Qwen4 since December 2026,
+  Qwen3 before it. The switch was measured against the same monthly audit
+  first (ADR 0018).
 - **Pocketbase** (SQLite) on a Raspberry Pi as the private store, reached over
   a private network.
 - **Static dashboard** (plain HTML and JavaScript, no framework). The public
@@ -37,6 +39,23 @@ explained.
   (`dashboard/pb-static.js`).
 - **Design records** in `docs/adr/` explain the main decisions and the
   alternatives that were turned down.
+
+## Keeping up with open models
+
+The local model is a replaceable part. Every answer it gives is checked by
+code against a fixed schema, and a monthly audit compares its verdicts with
+the deterministic rules, so a newer model can be measured before it is
+adopted.
+
+| From | Model | Why |
+|---|---|---|
+| Aug 2026 | Qwen3 27B (dense) | First model shown to make reliable tool calls for the inventory agent |
+| Sep 2026 | Qwen3 35B-A3B (MoE) | Tried as the judge for speed; dropped after five days (slower in practice, no parallel requests) |
+| Sep 2026 | Qwen3 8B (dense) | About 4 s per judgement; the first audit agreed with the rules on every write/skip decision |
+| Dec 2026 | Qwen4 (MoE) | Same write/skip decision on all 150 audit samples, closer confidence scores (88% vs 82-83%), faster on newsletter text, passes the tool-call check |
+
+[ADR 0018](docs/adr/0018-move-local-models-to-qwen4.md) records the
+measurements behind the latest switch.
 
 ## What's in this repository
 
