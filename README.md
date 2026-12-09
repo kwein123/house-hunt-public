@@ -52,7 +52,7 @@ adopted.
 | Aug 2026 | Qwen3 27B (dense) | First model shown to make reliable tool calls for the inventory agent |
 | Sep 2026 | Qwen3 35B-A3B (MoE) | Tried as the judge for speed; dropped after five days (slower in practice, no parallel requests) |
 | Sep 2026 | Qwen3 8B (dense) | About 4 s per judgement; the first audit agreed with the rules on every write/skip decision |
-| Dec 2026 | Qwen4 (MoE) | Same write/skip decision on all 150 audit samples, closer confidence scores (88% vs 82-83%), faster on newsletter text, passes the tool-call check |
+| Dec 2026 | Qwen4 (MoE) | Same write/skip decision on all 150 audit samples, closer confidence scores (88% vs 82-83%); newsletter reading needed its thinking mode turned on, which the comparison caught, and then kept 357 cleaner items where Qwen3 kept 441 with more noise; the tool-calling agent matched the no-model path on 30 of 30 houses |
 
 [ADR 0018](docs/adr/0018-move-local-models-to-qwen4.md) records the
 measurements behind the latest switch.
